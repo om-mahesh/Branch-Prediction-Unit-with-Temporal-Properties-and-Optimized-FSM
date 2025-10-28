@@ -1,0 +1,235 @@
+================================================================================
+BOOLEAN MINIMIZATION ANALYSIS FOR 2-BIT SATURATING COUNTER
+================================================================================
+
+1. STATE ENCODING
+================================================================================
+Using Gray Code for optimized state encoding (minimizes bit transitions):
+
+State               Binary   Prediction
+-------------------------------------------
+Strongly Not Taken   00         0
+Weakly Not Taken     01         0
+Weakly Taken         11         1
+Strongly Taken       10         1
+
+Current State: S1 S0
+Next State: S1' S0'
+Input: T (actual branch outcome: 1=Taken, 0=Not Taken)
+Output: P (prediction: MSB of state)
+
+
+2. TRUTH TABLE FOR STATE TRANSITIONS
+================================================================================
+
+Present State | Input | Next State  | Prediction
+S1  S0       |   T   | S1'  S0'   |     P
+------------------------------------------------
+0   0        |   0   |  0    0    |     0
+0   0        |   1   |  0    1    |     0
+0   1        |   0   |  0    0    |     0
+0   1        |   1   |  1    1    |     0
+1   1        |   0   |  0    1    |     1
+1   1        |   1   |  1    0    |     1
+1   0        |   0   |  1    1    |     1
+1   0        |   1   |  1    0    |     1
+
+
+3. KARNAUGH MAPS FOR NEXT STATE LOGIC
+================================================================================
+
+K-MAP FOR S1' (Next State MSB):
+---------------------------------
+        T
+     0     1
+   +-----+-----+
+00 | 0   | 0   |  S1S0
+   +-----+-----+
+01 | 0   | 1   |
+   +-----+-----+
+11 | 0   | 1   |
+   +-----+-----+
+10 | 1   | 1   |
+   +-----+-----+
+
+Groups:
+- S1·S0' (covers 10,0 and 10,1)
+- S0·T (covers 01,1 and 11,1)
+
+SOP (Sum of Products) for S1':
+S1' = S1·S0' + S0·T
+S1' = S1·~S0 + S0·T
+
+POS (Product of Sums) for S1':
+Zeros at: (00,0), (00,1), (01,0), (11,0)
+S1' = (S1 + S0 + T)(S1 + S0 + T')(S1 + S0' + T)(S1' + S0 + T)
+After minimization:
+S1' = (S1 + T)·(S1 + S0)
+
+
+K-MAP FOR S0' (Next State LSB):
+---------------------------------
+        T
+     0     1
+   +-----+-----+
+00 | 0   | 1   |  S1S0
+   +-----+-----+
+01 | 0   | 1   |
+   +-----+-----+
+11 | 1   | 0   |
+   +-----+-----+
+10 | 1   | 0   |
+   +-----+-----+
+
+Groups:
+- S1·T' (covers 10,0 and 11,0)
+- S1'·T (covers 00,1 and 01,1)
+
+SOP (Sum of Products) for S0':
+S0' = S1·T' + S1'·T
+S0' = S1·~T + ~S1·T
+S0' = S1 ⊕ T (XOR operation)
+
+POS (Product of Sums) for S0':
+Zeros at: (00,0), (01,0), (11,1), (10,1)
+S0' = (S1 + S0 + T)(S1 + S0' + T)(S1' + S0 + T')(S1' + S0' + T')
+After minimization:
+S0' = (S1' + T)(S1 + T')
+
+
+4. PREDICTION LOGIC
+================================================================================
+The prediction output is simply the MSB of the current state:
+
+P = S1
+
+This is the most efficient implementation (single wire connection).
+
+
+5. COMPARISON: SOP vs POS IMPLEMENTATIONS
+================================================================================
+
+A. SOP (Sum of Products) Implementation:
+----------------------------------------
+
+For S1':
+  S1' = S1·~S0 + S0·T
+  Gates: 2 AND gates (2-input each), 1 OR gate (2-input), 1 NOT gate
+  Total gates: 4
+  Gate levels: 2 (NOT in parallel with first AND, then OR)
+  Propagation delay: ~2 gate delays
+
+For S0':
+  S0' = S1 ⊕ T  (or S1·~T + ~S1·T)
+  Gates: 1 XOR gate (or 2 AND + 2 NOT + 1 OR)
+  Total gates: 1 (XOR) or 5 (discrete)
+  Gate levels: 1 (XOR) or 2 (discrete)
+  Propagation delay: ~1 XOR delay or ~2 gate delays
+
+SOP Total for both outputs:
+  - With XOR: 5 gates, 2 levels max
+  - Without XOR: 9 gates, 2 levels max
+
+
+B. POS (Product of Sums) Implementation:
+----------------------------------------
+
+For S1':
+  S1' = (S1 + T)·(S1 + S0)
+  Gates: 2 OR gates (2-input each), 1 AND gate (2-input)
+  Total gates: 3
+  Gate levels: 2
+  Propagation delay: ~2 gate delays
+
+For S0':
+  S0' = (S1' + T)·(S1 + T')
+  Gates: 2 OR gates (2-input each), 1 AND gate (2-input), 2 NOT gates
+  Total gates: 5
+  Gate levels: 2
+  Propagation delay: ~2 gate delays
+
+POS Total for both outputs:
+  - 8 gates, 2 levels max
+
+
+C. COMPARISON SUMMARY:
+----------------------
+
+Metric                  | SOP (with XOR) | SOP (no XOR) | POS
+-----------------------------------------------------------------
+Total Gates            |       5        |      9       |  8
+Gate Complexity        |    Medium      |    High      | Medium
+Propagation Delay      |    2 levels    |   2 levels   | 2 levels
+Area (ASIC)           |    Smaller     |   Larger     | Medium
+Power Consumption      |     Lower      |   Higher     | Medium
+Design Simplicity      |     High       |   Medium     | Medium
+
+RECOMMENDATION:
+SOP with XOR gate is optimal for S0' due to the inherent XOR relationship.
+POS is slightly more efficient for S1' (3 gates vs 4 gates).
+
+BEST HYBRID APPROACH:
+S1' = (S1 + T)·(S1 + S0)     [POS - 3 gates]
+S0' = S1 ⊕ T                 [XOR - 1 gate]
+P = S1                       [Direct wire]
+
+Total: 4 gates, minimal delay, excellent area/power trade-off
+
+
+6. BOOLEAN EXPRESSIONS SUMMARY
+================================================================================
+
+FINAL OPTIMIZED EXPRESSIONS:
+
+Next State MSB:  S1' = (S1 + T)·(S1 + S0) = S1·S0' + S0·T
+Next State LSB:  S0' = S1 ⊕ T = S1·T' + S1'·T
+Prediction:      P = S1
+
+Literal Count:
+- SOP: S1'(4 literals), S0'(4 literals) = 8 total
+- POS: S1'(4 literals), S0'(4 literals) = 8 total
+- Hybrid: 4 literals (using XOR as primitive)
+
+
+7. TIMING ANALYSIS
+================================================================================
+
+Assuming:
+- NOT gate delay: 0.5ns
+- AND/OR gate delay: 1.0ns
+- XOR gate delay: 1.5ns
+
+Path Delays:
+SOP Implementation:
+  S1' path: max(NOT delay, 0) + AND delay + OR delay = 0.5 + 1.0 + 1.0 = 2.5ns
+  S0' path: XOR delay = 1.5ns
+  Critical path: 2.5ns
+
+POS Implementation:
+  S1' path: OR delay + AND delay = 1.0 + 1.0 = 2.0ns
+  S0' path: NOT delay + OR delay + AND delay = 0.5 + 1.0 + 1.0 = 2.5ns
+  Critical path: 2.5ns
+
+Both implementations have similar timing characteristics.
+
+
+8. REDUNDANCY AND HAZARD ANALYSIS
+================================================================================
+
+Static Hazards:
+The SOP and POS expressions are hazard-free for single input changes due to
+proper grouping in K-maps. No additional redundant terms needed.
+
+Dynamic Hazards:
+Not present in two-level logic implementations.
+
+Essential Prime Implicants:
+For S1': {S1·S0'}, {S0·T} are both essential
+For S0': {S1·T'}, {S1'·T} are both essential (forms XOR)
+
+No redundant logic required for hazard-free operation.
+
+================================================================================
+END OF BOOLEAN MINIMIZATION ANALYSIS
+================================================================================
+

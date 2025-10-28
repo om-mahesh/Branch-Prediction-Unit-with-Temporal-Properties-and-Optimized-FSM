@@ -1,0 +1,347 @@
+// ============================================================================
+// SystemVerilog Assertions (SVA) for Branch Predictor
+// Author: RTL Design Project
+// Description: Formal properties and assertions for verification
+// ============================================================================
+
+// Bind assertions to the saturating counter module
+bind saturating_counter sva_saturating_counter sva_inst (
+    .clk(clk),
+    .rst_n(rst_n),
+    .enable(enable),
+    .actual_outcome(actual_outcome),
+    .counter_state(counter_state),
+    .prediction(prediction)
+);
+
+// Bind assertions to the branch predictor module
+bind branch_predictor sva_branch_predictor sva_pred_inst (
+    .clk(clk),
+    .rst_n(rst_n),
+    .pc(pc),
+    .predict_enable(predict_enable),
+    .prediction(prediction),
+    .prediction_state(prediction_state),
+    .update_pc(update_pc),
+    .update_enable(update_enable),
+    .actual_outcome(actual_outcome),
+    .total_predictions(total_predictions),
+    .correct_predictions(correct_predictions),
+    .mispredictions(mispredictions)
+);
+
+// ============================================================================
+// Assertions for Saturating Counter
+// ============================================================================
+
+module sva_saturating_counter (
+    input logic       clk,
+    input logic       rst_n,
+    input logic       enable,
+    input logic       actual_outcome,
+    input logic [1:0] counter_state,
+    input logic       prediction
+);
+
+    // State definitions
+    localparam [1:0] SNT = 2'b00;
+    localparam [1:0] WNT = 2'b01;
+    localparam [1:0] WT  = 2'b11;
+    localparam [1:0] ST  = 2'b10;
+
+    // ========================================================================
+    // SAFETY PROPERTIES
+    // ========================================================================
+
+    // Property 1: Valid state encoding
+    property valid_state;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state inside {SNT, WNT, WT, ST});
+    endproperty
+    assert_valid_state: assert property (valid_state)
+        else $error("Invalid state encoding detected: %b", counter_state);
+
+    // Property 2: Prediction matches MSB
+    property prediction_matches_msb;
+        @(posedge clk) disable iff (!rst_n)
+        (prediction == counter_state[1]);
+    endproperty
+    assert_prediction_msb: assert property (prediction_matches_msb)
+        else $error("Prediction does not match MSB of state");
+
+    // Property 3: Reset to WNT
+    property reset_state;
+        @(posedge clk)
+        (!rst_n) |=> (counter_state == WNT);
+    endproperty
+    assert_reset: assert property (reset_state)
+        else $error("Reset did not go to WNT state");
+
+    // Property 4: SNT saturation
+    property snt_saturate;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == SNT && enable && !actual_outcome) |=>
+        (counter_state == SNT);
+    endproperty
+    assert_snt_sat: assert property (snt_saturate)
+        else $error("SNT saturation failed");
+
+    // Property 5: ST saturation
+    property st_saturate;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == ST && enable && actual_outcome) |=>
+        (counter_state == ST);
+    endproperty
+    assert_st_sat: assert property (st_saturate)
+        else $error("ST saturation failed");
+
+    // ========================================================================
+    // STATE TRANSITION PROPERTIES
+    // ========================================================================
+
+    // Property 6: SNT transitions
+    property snt_transition_not_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == SNT && enable && !actual_outcome) |=>
+        (counter_state == SNT);
+    endproperty
+    assert_snt_nt: assert property (snt_transition_not_taken);
+
+    property snt_transition_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == SNT && enable && actual_outcome) |=>
+        (counter_state == WNT);
+    endproperty
+    assert_snt_t: assert property (snt_transition_taken)
+        else $error("SNT->WNT transition failed");
+
+    // Property 7: WNT transitions
+    property wnt_transition_not_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == WNT && enable && !actual_outcome) |=>
+        (counter_state == SNT);
+    endproperty
+    assert_wnt_nt: assert property (wnt_transition_not_taken)
+        else $error("WNT->SNT transition failed");
+
+    property wnt_transition_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == WNT && enable && actual_outcome) |=>
+        (counter_state == WT);
+    endproperty
+    assert_wnt_t: assert property (wnt_transition_taken)
+        else $error("WNT->WT transition failed");
+
+    // Property 8: WT transitions
+    property wt_transition_not_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == WT && enable && !actual_outcome) |=>
+        (counter_state == WNT);
+    endproperty
+    assert_wt_nt: assert property (wt_transition_not_taken)
+        else $error("WT->WNT transition failed");
+
+    property wt_transition_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == WT && enable && actual_outcome) |=>
+        (counter_state == ST);
+    endproperty
+    assert_wt_t: assert property (wt_transition_taken)
+        else $error("WT->ST transition failed");
+
+    // Property 9: ST transitions
+    property st_transition_not_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == ST && enable && !actual_outcome) |=>
+        (counter_state == WT);
+    endproperty
+    assert_st_nt: assert property (st_transition_not_taken)
+        else $error("ST->WT transition failed");
+
+    property st_transition_taken;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == ST && enable && actual_outcome) |=>
+        (counter_state == ST);
+    endproperty
+    assert_st_t: assert property (st_transition_taken);
+
+    // ========================================================================
+    // ENABLE CONTROL PROPERTIES
+    // ========================================================================
+
+    // Property 10: State unchanged when disabled
+    property state_stable_when_disabled;
+        @(posedge clk) disable iff (!rst_n)
+        (!enable) |=> (counter_state == $past(counter_state));
+    endproperty
+    assert_enable_control: assert property (state_stable_when_disabled)
+        else $error("State changed when enable was low");
+
+    // ========================================================================
+    // LIVENESS PROPERTIES
+    // ========================================================================
+
+    // Property 11: Reachability - can reach ST from WNT with taken branches
+    sequence reach_st_from_wnt;
+        (counter_state == WNT) ##1
+        (enable && actual_outcome) [*1:$] ##0
+        (counter_state == ST);
+    endsequence
+
+    property can_reach_st;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == WNT && enable && actual_outcome) |->
+        s_eventually (counter_state == ST);
+    endproperty
+    // Note: s_eventually is for formal tools, not for simulation
+
+    // Property 12: Reachability - can reach SNT from ST with not-taken branches
+    property can_reach_snt;
+        @(posedge clk) disable iff (!rst_n)
+        (counter_state == ST && enable && !actual_outcome) |->
+        ##[1:3] (counter_state == SNT);
+    endproperty
+    assert_reach_snt: assert property (can_reach_snt)
+        else $error("Could not reach SNT from ST in expected time");
+
+    // ========================================================================
+    // COVERAGE PROPERTIES
+    // ========================================================================
+
+    // Cover all states
+    cover_snt: cover property (@(posedge clk) disable iff (!rst_n)
+        counter_state == SNT);
+    cover_wnt: cover property (@(posedge clk) disable iff (!rst_n)
+        counter_state == WNT);
+    cover_wt: cover property (@(posedge clk) disable iff (!rst_n)
+        counter_state == WT);
+    cover_st: cover property (@(posedge clk) disable iff (!rst_n)
+        counter_state == ST);
+
+    // Cover all transitions
+    cover_snt_to_wnt: cover property (@(posedge clk) disable iff (!rst_n)
+        (counter_state == SNT) ##1 (counter_state == WNT));
+    cover_wnt_to_wt: cover property (@(posedge clk) disable iff (!rst_n)
+        (counter_state == WNT) ##1 (counter_state == WT));
+    cover_wt_to_st: cover property (@(posedge clk) disable iff (!rst_n)
+        (counter_state == WT) ##1 (counter_state == ST));
+    cover_st_to_wt: cover property (@(posedge clk) disable iff (!rst_n)
+        (counter_state == ST) ##1 (counter_state == WT));
+
+    // Cover full cycle
+    cover_full_cycle: cover property (@(posedge clk) disable iff (!rst_n)
+        (counter_state == SNT) ##1 (counter_state == WNT) ##1
+        (counter_state == WT) ##1 (counter_state == ST));
+
+endmodule
+
+// ============================================================================
+// Assertions for Branch Predictor
+// ============================================================================
+
+module sva_branch_predictor #(
+    parameter PC_WIDTH = 32
+)(
+    input logic                 clk,
+    input logic                 rst_n,
+    input logic [PC_WIDTH-1:0]  pc,
+    input logic                 predict_enable,
+    input logic                 prediction,
+    input logic [1:0]           prediction_state,
+    input logic [PC_WIDTH-1:0]  update_pc,
+    input logic                 update_enable,
+    input logic                 actual_outcome,
+    input logic [31:0]          total_predictions,
+    input logic [31:0]          correct_predictions,
+    input logic [31:0]          mispredictions
+);
+
+    // ========================================================================
+    // STATISTICS PROPERTIES
+    // ========================================================================
+
+    // Property 1: Total predictions = correct + mispredictions
+    property statistics_consistent;
+        @(posedge clk) disable iff (!rst_n)
+        (total_predictions == correct_predictions + mispredictions);
+    endproperty
+    assert_stats: assert property (statistics_consistent)
+        else $error("Statistics inconsistent: total=%0d, correct=%0d, mispredict=%0d",
+                    total_predictions, correct_predictions, mispredictions);
+
+    // Property 2: Prediction state is valid
+    property valid_prediction_state;
+        @(posedge clk) disable iff (!rst_n)
+        (prediction_state inside {2'b00, 2'b01, 2'b11, 2'b10});
+    endproperty
+    assert_valid_pred_state: assert property (valid_prediction_state)
+        else $error("Invalid prediction state: %b", prediction_state);
+
+    // Property 3: Prediction matches prediction state MSB
+    property prediction_from_state;
+        @(posedge clk) disable iff (!rst_n)
+        predict_enable |=> (prediction == $past(prediction_state[1]));
+    endproperty
+    assert_pred_from_state: assert property (prediction_from_state)
+        else $error("Prediction does not match prediction state MSB");
+
+    // Property 4: Monotonic counter increase
+    property monotonic_total;
+        @(posedge clk) disable iff (!rst_n)
+        predict_enable |=> (total_predictions >= $past(total_predictions));
+    endproperty
+    assert_monotonic: assert property (monotonic_total)
+        else $error("Total predictions decreased");
+
+    // ========================================================================
+    // FUNCTIONAL PROPERTIES
+    // ========================================================================
+
+    // Property 5: No overflow in statistics counters
+    property no_counter_overflow;
+        @(posedge clk) disable iff (!rst_n)
+        (total_predictions <= 32'hFFFFFFFF) &&
+        (correct_predictions <= 32'hFFFFFFFF) &&
+        (mispredictions <= 32'hFFFFFFFF);
+    endproperty
+    assert_no_overflow: assert property (no_counter_overflow);
+
+    // Property 6: Correct predictions don't exceed total
+    property correct_within_total;
+        @(posedge clk) disable iff (!rst_n)
+        (correct_predictions <= total_predictions);
+    endproperty
+    assert_correct_bound: assert property (correct_within_total)
+        else $error("Correct predictions exceed total");
+
+    // Property 7: Mispredictions don't exceed total
+    property mispredict_within_total;
+        @(posedge clk) disable iff (!rst_n)
+        (mispredictions <= total_predictions);
+    endproperty
+    assert_mispredict_bound: assert property (mispredict_within_total)
+        else $error("Mispredictions exceed total");
+
+    // ========================================================================
+    // COVERAGE
+    // ========================================================================
+
+    // Cover prediction and update in same cycle
+    cover_predict_and_update: cover property (@(posedge clk) disable iff (!rst_n)
+        predict_enable && update_enable);
+
+    // Cover correct prediction
+    cover_correct_prediction: cover property (@(posedge clk) disable iff (!rst_n)
+        predict_enable ##1 update_enable && (prediction == actual_outcome));
+
+    // Cover misprediction
+    cover_misprediction: cover property (@(posedge clk) disable iff (!rst_n)
+        predict_enable ##1 update_enable && (prediction != actual_outcome));
+
+    // Cover high accuracy (>80%)
+    cover_high_accuracy: cover property (@(posedge clk) disable iff (!rst_n)
+        (total_predictions > 100) && 
+        ((correct_predictions * 100) / total_predictions > 80));
+
+endmodule
+

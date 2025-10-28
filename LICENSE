@@ -1,0 +1,46 @@
+MIT License
+
+Copyright (c) 2025 RTL Design and Verification Project
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+ACADEMIC USE NOTICE:
+
+This project is developed as part of an academic course (RTL Design and 
+Verification). If you are a student in a similar course:
+
+1. This code is provided for REFERENCE and LEARNING purposes only.
+2. Direct copying or plagiarism violates academic integrity policies.
+3. Understand the concepts and implement your own version.
+4. Cite this work appropriately if used as a reference.
+
+Academic institutions may have specific policies regarding code sharing 
+and collaboration. Please consult your course syllabus and honor code.
+
+---
+
+DISCLAIMER:
+
+This is an educational project and has not been validated for production use.
+The designs and implementations are intended for learning purposes and may 
+not be suitable for commercial or safety-critical applications without 
+further verification and validation.
+

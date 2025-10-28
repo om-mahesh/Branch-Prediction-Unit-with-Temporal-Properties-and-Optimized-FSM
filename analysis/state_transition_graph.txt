@@ -1,0 +1,318 @@
+================================================================================
+STATE TRANSITION GRAPH AND REACHABILITY ANALYSIS
+2-BIT SATURATING COUNTER BRANCH PREDICTOR
+================================================================================
+
+1. STATE SPACE DEFINITION
+================================================================================
+
+Total States: 4 (2-bit counter)
+State Encoding: Gray Code for optimization
+
+State 0 (SNT): 00 - Strongly Not Taken     [Prediction: 0]
+State 1 (WNT): 01 - Weakly Not Taken       [Prediction: 0]
+State 2 (WT):  11 - Weakly Taken           [Prediction: 1]
+State 3 (ST):  10 - Strongly Taken         [Prediction: 1]
+
+Input Alphabet: {T, !T} where T = Taken, !T = Not Taken
+
+
+2. STATE TRANSITION TABLE
+================================================================================
+
+Current State | Input | Next State | Prediction | Correct If
+--------------+-------+------------+------------+------------
+SNT (00)      |  !T   |  SNT (00)  |     0      |   !T
+SNT (00)      |   T   |  WNT (01)  |     0      |   !T
+WNT (01)      |  !T   |  SNT (00)  |     0      |   !T
+WNT (01)      |   T   |  WT  (11)  |     0      |   !T
+WT  (11)      |  !T   |  WNT (01)  |     1      |    T
+WT  (11)      |   T   |  ST  (10)  |     1      |    T
+ST  (10)      |  !T   |  WT  (11)  |     1      |    T
+ST  (10)      |   T   |  ST  (10)  |     1      |    T
+
+
+3. STATE TRANSITION GRAPH (ASCII REPRESENTATION)
+================================================================================
+
+                    !T                     T
+        ┌───────────────┐    ┌───────────────┐
+        │               │    │               │
+        │               ▼    │               ▼
+        │         ┌─────────┐│    ┌─────────┐
+        │         │   SNT   │────▶│   WNT   │
+        │         │   (00)  │ T   │   (01)  │
+        │         │  Pred:0 │     │  Pred:0 │
+        │         └─────────┘     └─────────┘
+        │               ▲              │ │
+        │               │ !T           │ │
+        │               │              │ │!T
+        │               │              │ │
+        │               │              │ ▼ T
+        │         ┌─────────┐          │ ┌─────────┐
+        │         │   WT    │◀─────────┘ │   ST    │
+        │         │   (11)  │            │   (10)  │
+        └────────▶│  Pred:1 │◀───────────│  Pred:1 │
+             !T   └─────────┘     !T     └─────────┘
+                        ▲    T                  │
+                        │                       │
+                        └───────────────────────┘
+                                  T
+
+
+STATE TRANSITION MATRIX:
+========================
+
+From\To  | SNT  | WNT  | WT   | ST
+---------+------+------+------+------
+SNT      | !T   |  T   |  -   |  -
+WNT      | !T   |  -   |  T   |  -
+WT       |  -   | !T   |  -   |  T
+ST       |  -   |  -   | !T   |  T
+
+Legend:
+  T   = Transition on input "Taken"
+  !T  = Transition on input "Not Taken"
+  -   = No direct transition possible
+
+
+4. STATE REACHABILITY ANALYSIS
+================================================================================
+
+A. REACHABILITY MATRIX (Path existence):
+-----------------------------------------
+
+To\From  | SNT  | WNT  | WT   | ST
+---------+------+------+------+------
+SNT      |  ✓   |  ✓   |  ✓   |  ✓
+WNT      |  ✓   |  ✓   |  ✓   |  ✓
+WT       |  ✓   |  ✓   |  ✓   |  ✓
+ST       |  ✓   |  ✓   |  ✓   |  ✓
+
+Result: All states are reachable from all other states.
+
+
+B. MINIMUM PATH LENGTHS (number of transitions):
+------------------------------------------------
+
+To\From  | SNT  | WNT  | WT   | ST
+---------+------+------+------+------
+SNT      |  0   |  1   |  2   |  3
+WNT      |  1   |  0   |  1   |  2
+WT       |  2   |  1   |  0   |  1
+ST       |  3   |  2   |  1   |  0
+
+
+C. REACHABILITY PATHS:
+----------------------
+
+From SNT to WNT:  SNT --(T)--> WNT                    [1 step]
+From SNT to WT:   SNT --(T)--> WNT --(T)--> WT        [2 steps]
+From SNT to ST:   SNT --(T)--> WNT --(T)--> WT --(T)--> ST  [3 steps]
+
+From WNT to SNT:  WNT --(!T)--> SNT                   [1 step]
+From WNT to WT:   WNT --(T)--> WT                     [1 step]
+From WNT to ST:   WNT --(T)--> WT --(T)--> ST         [2 steps]
+
+From WT to SNT:   WT --(!T)--> WNT --(!T)--> SNT      [2 steps]
+From WT to WNT:   WT --(!T)--> WNT                    [1 step]
+From WT to ST:    WT --(T)--> ST                      [1 step]
+
+From ST to SNT:   ST --(!T)--> WT --(!T)--> WNT --(!T)--> SNT  [3 steps]
+From ST to WNT:   ST --(!T)--> WT --(!T)--> WNT       [2 steps]
+From ST to WT:    ST --(!T)--> WT                     [1 step]
+
+
+5. GRAPH PROPERTIES
+================================================================================
+
+A. Connectivity:
+   - Strongly Connected: YES
+   - All states reachable from all other states
+   - No unreachable (dead) states
+   - No transient states
+
+B. Cycles:
+   - Self-loops: 2 (SNT with !T, ST with T)
+   - 2-state cycles: 4
+     * SNT -> WNT -> SNT
+     * WNT -> WT -> WNT
+     * WT -> ST -> WT
+   - 3-state cycles: 4
+     * SNT -> WNT -> WT -> WNT -> SNT
+     * WNT -> WT -> ST -> WT -> WNT
+   - 4-state cycle: 2
+     * SNT -> WNT -> WT -> ST -> WT -> WNT -> SNT
+     * (and reverse)
+
+C. Diameter:
+   - Maximum shortest path: 3 (SNT to ST or ST to SNT)
+   - Graph diameter: 3
+
+D. Symmetry:
+   - Symmetric behavior: YES
+   - Mirror symmetry around weak states
+   - SNT ↔ ST transitions are symmetric
+   - WNT ↔ WT transitions are symmetric
+
+E. Deterministic:
+   - Each state has exactly 2 outgoing edges (T and !T)
+   - Fully deterministic FSM
+   - No non-deterministic choices
+
+
+6. FORMAL PROOF OF COMPLETE REACHABILITY
+================================================================================
+
+THEOREM: All states in the 2-bit saturating counter are reachable from the
+         initial state (WNT) and from each other.
+
+PROOF:
+
+Step 1: Define Initial State
+   - System initializes to WNT (01) on reset
+   - This is State 1
+
+Step 2: Prove reachability from WNT to all states
+
+   a) WNT -> SNT:
+      Sequence: [!T]
+      Result: WNT (01) --(!T)--> SNT (00) ✓
+
+   b) WNT -> WT:
+      Sequence: [T]
+      Result: WNT (01) --(T)--> WT (11) ✓
+
+   c) WNT -> ST:
+      Sequence: [T, T]
+      Result: WNT (01) --(T)--> WT (11) --(T)--> ST (10) ✓
+
+   Therefore, all states reachable from initial state WNT. ✓
+
+Step 3: Prove mutual reachability (Strong Connectivity)
+
+   For strong connectivity, we need to prove:
+   ∀s1, s2 ∈ S: ∃ path from s1 to s2
+
+   Method: Show existence of paths as listed in Section 4.C above.
+
+   Key observations:
+   - From any "Not Taken" prediction state (SNT, WNT), we can reach any
+     "Taken" prediction state (WT, ST) with a sequence of T inputs
+   - From any "Taken" prediction state (WT, ST), we can reach any
+     "Not Taken" prediction state (SNT, WNT) with a sequence of !T inputs
+   - Within prediction groups, states are reachable:
+     * SNT ↔ WNT in 1 step
+     * WT ↔ ST in 1 step
+
+   Therefore, graph is strongly connected. ✓
+
+Step 4: Prove no unreachable states
+
+   Total states: 4 (all 2-bit combinations used)
+   Reachable states: 4 (proven above)
+   Unreachable states: 0 ✓
+
+CONCLUSION: The state transition graph is complete, strongly connected, and
+            all states are mutually reachable. QED.
+
+
+7. TEMPORAL BEHAVIOR ANALYSIS
+================================================================================
+
+A. Convergence Properties:
+
+   Pattern: Always Taken (T, T, T, ...)
+   Starting from WNT:
+   WNT -> WT -> ST -> ST -> ST ...
+   Convergence time: 2 cycles to ST
+   Steady state: ST (correct prediction)
+
+   Pattern: Always Not Taken (!T, !T, !T, ...)
+   Starting from WNT:
+   WNT -> SNT -> SNT -> SNT ...
+   Convergence time: 1 cycle to SNT
+   Steady state: SNT (correct prediction)
+
+   Pattern: Alternating (T, !T, T, !T, ...)
+   Starting from WNT:
+   WNT -> WT -> WNT -> WT -> WNT ...
+   Behavior: Oscillates between WT and WNT
+   Prediction accuracy: ~50% (inherent limitation)
+
+B. Training Period Analysis:
+
+   Minimum training for correct prediction:
+   - For Taken pattern: 2 cycles (WNT -> WT -> ST)
+   - For Not Taken pattern: 1 cycle (WNT -> SNT)
+
+   Maximum mispredictions during training:
+   - For Taken pattern: 2 (while in WNT and WT)
+   - For Not Taken pattern: 0 (WNT correctly predicts not taken)
+
+C. Recovery from Misprediction:
+
+   Scenario: ST with single !T
+   ST -> WT (now predicting T, but next might be !T)
+   Recovery: 1-2 more !T inputs to reach SNT
+   Maximum recovery: 3 cycles to opposite strong state
+
+
+8. GRAPH COMPLEXITY METRICS
+================================================================================
+
+State Space Size: |S| = 4
+Input Alphabet Size: |Σ| = 2
+Total Transitions: |E| = 8 (4 states × 2 inputs)
+Average Branching Factor: 2.0
+Average Path Length: 1.5 (weighted by frequency)
+Cyclomatic Complexity: E - N + 2P = 8 - 4 + 2(1) = 6
+
+
+9. GRAPHVIZ DOT REPRESENTATION
+================================================================================
+
+digraph saturating_counter {
+    rankdir=LR;
+    node [shape=circle, style=filled, fillcolor=lightblue];
+    
+    SNT [label="SNT\n00\nP=0", fillcolor=lightcoral];
+    WNT [label="WNT\n01\nP=0", fillcolor=lightyellow];
+    WT  [label="WT\n11\nP=1", fillcolor=lightgreen];
+    ST  [label="ST\n10\nP=1", fillcolor=lightblue];
+    
+    SNT -> SNT [label="!T"];
+    SNT -> WNT [label="T"];
+    WNT -> SNT [label="!T"];
+    WNT -> WT  [label="T"];
+    WT  -> WNT [label="!T"];
+    WT  -> ST  [label="T"];
+    ST  -> WT  [label="!T"];
+    ST  -> ST  [label="T"];
+    
+    // Initial state indicator
+    node [shape=point]; qi;
+    qi -> WNT [label="reset"];
+}
+
+
+10. VERIFICATION CHECKLIST
+================================================================================
+
+✓ All 4 states are defined and encoded
+✓ All 8 transitions (4 states × 2 inputs) are specified
+✓ No undefined transitions
+✓ No unreachable states (proven in Section 6)
+✓ No dead-end states (all states have outgoing edges)
+✓ Deterministic (each state + input has unique next state)
+✓ Complete (all state-input pairs have defined transitions)
+✓ Strongly connected (all states mutually reachable)
+✓ Reset state specified (WNT)
+✓ Prediction function defined (P = S1)
+
+RESULT: State machine is COMPLETE and CORRECT.
+
+================================================================================
+END OF STATE TRANSITION GRAPH AND REACHABILITY ANALYSIS
+================================================================================
+

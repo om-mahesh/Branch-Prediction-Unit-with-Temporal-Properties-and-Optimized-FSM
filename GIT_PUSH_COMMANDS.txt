@@ -1,0 +1,62 @@
+# Git Commands to Push Your Project
+# Copy and paste these commands one by one
+
+# Step 1: Initialize git repository (if not already done)
+git init
+
+# Step 2: Add all files to staging
+git add .
+
+# Step 3: Create initial commit
+git commit -m "Initial commit: Complete branch predictor implementation with research results"
+
+# Step 4: Rename branch to main
+git branch -M main
+
+# Step 5: Add remote repository
+git remote add origin https://github.com/om-mahesh/Branch-Prediction-Unit-with-Temporal-Properties-and-Optimized-FSM.git
+
+# Step 6: Push to GitHub
+git push -u origin main
+
+# ============================================================================
+# If you get an error about existing repository, use:
+# git push -u origin main --force
+# (Only use --force if you're sure you want to overwrite remote)
+# ============================================================================
+
+# ============================================================================
+# Future Updates (after initial push):
+# ============================================================================
+
+# Add changes
+git add .
+
+# Commit with message
+git commit -m "Description of your changes"
+
+# Push to GitHub
+git push origin main
+
+# ============================================================================
+# Useful Commands:
+# ============================================================================
+
+# Check status
+git status
+
+# View commit history
+git log --oneline
+
+# View remote URL
+git remote -v
+
+# Create a new branch
+git checkout -b feature/new-feature
+
+# Switch back to main
+git checkout main
+
+# Pull latest changes
+git pull origin main
+

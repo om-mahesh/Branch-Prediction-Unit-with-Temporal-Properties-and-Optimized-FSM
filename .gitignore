@@ -1,0 +1,127 @@
+# Simulation outputs
+sim/*.out
+sim/*.exe
+*.vcd
+*.vvp
+*.lxt
+*.lxt2
+*.fst
+*.ghw
+
+# Compilation outputs
+*.o
+*.so
+*.a
+*.dll
+*.exe
+
+# Log files
+*.log
+simulation.log
+research_results.log
+
+# LaTeX auxiliary files
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.bbl
+report/*.blg
+report/*.synctex.gz
+report/*.fls
+report/*.fdb_latexmk
+report/*.nav
+report/*.snm
+report/*.vrb
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv
+*.egg-info/
+dist/
+build/
+
+# Editor/IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Waveform database files
+*.wlf
+*.vstf
+work/
+transcript
+
+# ModelSim/Questa files
+*.mpf
+*.mti
+vsim.wlf
+vsim_stacktrace.vstf
+
+# Vivado/Xilinx files
+*.jou
+*.str
+*.xpr
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+
+# Synopsys files
+*.pvl
+*.syn
+*.mr
+*.pvk
+*.svf
+
+# Cadence files
+*.sdf
+*.log
+*.history
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Keep important directories but ignore contents
+sim/*
+!sim/.gitkeep
+
+# But keep the example outputs for documentation
+!sim/README.md
+
+# Keep PDF outputs (documentation)
+!report/main.pdf
+!*.pdf
+
+# Keep important log files for reference
+!reference_results.log

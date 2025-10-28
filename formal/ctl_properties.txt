@@ -1,0 +1,348 @@
+================================================================================
+CTL (COMPUTATIONAL TREE LOGIC) PROPERTIES
+FOR BRANCH PREDICTOR WITH 2-BIT SATURATING COUNTER
+================================================================================
+
+NOTATION:
+---------
+AG  : "Always Globally" - true in all states on all paths
+AF  : "Always Finally" - eventually true on all paths
+EG  : "Exists Globally" - true in all states on some path
+EF  : "Exists Finally" - eventually true on some path
+AX  : "Always neXt" - true in all successor states
+EX  : "Exists neXt" - true in some successor state
+AU  : "Always Until" - p AU q: p holds until q becomes true (all paths)
+EU  : "Exists Until" - p EU q: p holds until q becomes true (some path)
+->  : Implication
+<-> : Equivalence
+!   : Negation
+&   : Conjunction (AND)
+|   : Disjunction (OR)
+
+
+STATE VARIABLES:
+----------------
+S1, S0         : Current state bits (00=SNT, 01=WNT, 11=WT, 10=ST)
+T              : Actual branch outcome (1=Taken, 0=Not Taken)
+P              : Prediction output (1=Predict Taken, 0=Predict Not Taken)
+enable         : Enable signal for state updates
+rst_n          : Active-low reset signal
+correct_pred   : Prediction matches actual outcome (P == T)
+mispred        : Prediction does not match actual outcome (P != T)
+
+
+================================================================================
+1. SAFETY PROPERTIES (Things that should never happen)
+================================================================================
+
+PROP_1: State Validity
+-----------------------
+CTL: AG((S1 & S0) -> (state = WNT | state = WT))
+Description: The state encoding is always valid (no invalid state combinations)
+Formal: AG(state ∈ {SNT, WNT, WT, ST})
+
+
+PROP_2: Prediction Consistency
+-------------------------------
+CTL: AG(P <-> S1)
+Description: Prediction always equals the MSB of the counter state
+Formal: AG(prediction = state[1])
+
+
+PROP_3: Saturation at Boundaries
+---------------------------------
+CTL: AG((state = SNT & !T & enable) -> AX(state = SNT))
+Description: When in Strongly Not Taken and branch is not taken, stay in SNT
+Formal: AG((S1=0 & S0=0 & T=0 & enable=1) -> AX(S1=0 & S0=0))
+
+CTL: AG((state = ST & T & enable) -> AX(state = ST))
+Description: When in Strongly Taken and branch is taken, stay in ST
+Formal: AG((S1=1 & S0=0 & T=1 & enable=1) -> AX(S1=1 & S0=0))
+
+
+PROP_4: No Spurious State Changes
+----------------------------------
+CTL: AG(!enable -> AX(state = state_current))
+Description: State should not change when enable is low
+Formal: AG(!enable -> AX(S1 = S1' & S0 = S0'))
+
+
+PROP_5: Reset Behavior
+-----------------------
+CTL: AG(!rst_n -> AX(state = WNT))
+Description: Reset always leads to Weakly Not Taken state
+Formal: AG(!rst_n -> AX(S1=0 & S0=1))
+
+
+================================================================================
+2. LIVENESS PROPERTIES (Things that should eventually happen)
+================================================================================
+
+PROP_6: Reachability from Reset
+--------------------------------
+CTL: AF(state = SNT & AF(state = WNT & AF(state = WT & AF(state = ST))))
+Description: All states are eventually reachable from reset
+Formal: Starting from any state, all other states can be reached
+
+
+PROP_7: Misprediction Recovery
+-------------------------------
+CTL: AG(mispred -> AF(correct_pred))
+Description: After any misprediction, the predictor eventually makes a correct prediction
+Formal: AG((P != T) -> AF(P = T))
+
+
+PROP_8: Convergence to Strongly Taken
+--------------------------------------
+CTL: AG((enable & T) -> AF(state = ST | state = WT))
+Description: Repeated taken branches eventually lead to taken prediction states
+Formal: AG(EF(state = ST)) when branches are consistently taken
+
+
+PROP_9: Convergence to Strongly Not Taken
+------------------------------------------
+CTL: AG((enable & !T) -> AF(state = SNT | state = WNT))
+Description: Repeated not-taken branches eventually lead to not-taken prediction states
+Formal: AG(EF(state = SNT)) when branches are consistently not taken
+
+
+PROP_10: Eventual State Stability
+----------------------------------
+CTL: AF(AG(T -> AF(state = ST)) & AG(!T -> AF(state = SNT)))
+Description: With consistent behavior, the predictor eventually stabilizes
+Formal: Consistent input patterns lead to stable predictions
+
+
+================================================================================
+3. FAIRNESS PROPERTIES
+================================================================================
+
+PROP_11: Fair Transition Opportunities
+---------------------------------------
+CTL: AG(AF(enable))
+Description: The enable signal is eventually asserted infinitely often
+Formal: The system doesn't permanently disable updates
+
+
+PROP_12: Both Outcomes Are Possible
+------------------------------------
+CTL: AG(EF(T) & EF(!T))
+Description: Both taken and not-taken outcomes are possible
+Formal: The system can handle all branch behaviors
+
+
+================================================================================
+4. PREDICTION ACCURACY PROPERTIES
+================================================================================
+
+PROP_13: Accuracy After Training
+---------------------------------
+CTL: AG((state = ST & T) -> (P = T))
+     AG((state = SNT & !T) -> (P = !T))
+Description: In strongly biased states, predictions are correct for consistent behavior
+Formal: Strong states predict correctly for their bias direction
+
+
+PROP_14: Weak State Behavior
+-----------------------------
+CTL: AG((state = WNT | state = WT) -> EX(state_changed))
+Description: Weak states can transition in either direction
+Formal: Weak states are adaptable to changing patterns
+
+
+PROP_15: Training Period Property
+----------------------------------
+CTL: AG((init_state & T & enable) -> 
+        AF[<=2](state = WT | state = ST))
+Description: After 2-3 taken branches, predictor enters taken-prediction state
+Formal: Quick adaptation to consistent patterns
+
+
+================================================================================
+5. STATE TRANSITION CORRECTNESS
+================================================================================
+
+PROP_16: SNT Transitions
+-------------------------
+CTL: AG((state = SNT & enable) -> 
+        ((!T -> AX(state = SNT)) & (T -> AX(state = WNT))))
+Description: From SNT, !T keeps in SNT, T moves to WNT
+Formal: Correct transition from Strongly Not Taken
+
+
+PROP_17: WNT Transitions
+-------------------------
+CTL: AG((state = WNT & enable) -> 
+        ((!T -> AX(state = SNT)) & (T -> AX(state = WT))))
+Description: From WNT, !T moves to SNT, T moves to WT
+Formal: Correct transition from Weakly Not Taken
+
+
+PROP_18: WT Transitions
+------------------------
+CTL: AG((state = WT & enable) -> 
+        ((!T -> AX(state = WNT)) & (T -> AX(state = ST))))
+Description: From WT, !T moves to WNT, T moves to ST
+Formal: Correct transition from Weakly Taken
+
+
+PROP_19: ST Transitions
+------------------------
+CTL: AG((state = ST & enable) -> 
+        ((!T -> AX(state = WT)) & (T -> AX(state = ST))))
+Description: From ST, !T moves to WT, T keeps in ST
+Formal: Correct transition from Strongly Taken
+
+
+================================================================================
+6. TEMPORAL ORDERING PROPERTIES
+================================================================================
+
+PROP_20: State Sequence for Taken Pattern
+------------------------------------------
+CTL: AG((state = SNT & repeated_taken) -> 
+        AF(state = WNT & AF(state = WT & AF(state = ST))))
+Description: Consecutive taken branches move through states in order
+Formal: SNT -> WNT -> WT -> ST with repeated taken branches
+
+
+PROP_21: State Sequence for Not-Taken Pattern
+----------------------------------------------
+CTL: AG((state = ST & repeated_not_taken) -> 
+        AF(state = WT & AF(state = WNT & AF(state = SNT))))
+Description: Consecutive not-taken branches move through states in order
+Formal: ST -> WT -> WNT -> SNT with repeated not-taken branches
+
+
+PROP_22: No Impossible Transitions
+-----------------------------------
+CTL: AG(!(state = SNT & AX(state = ST)))
+     AG(!(state = ST & AX(state = SNT)))
+Description: Direct transitions between opposite strong states are impossible
+Formal: State changes are gradual, never jumping across all states
+
+
+================================================================================
+7. PATTERN HISTORY TABLE (PHT) PROPERTIES
+================================================================================
+
+PROP_23: PHT Entry Independence
+--------------------------------
+CTL: AG((pc1 != pc2) -> 
+        (update(pc1) -> AX(!affected(pht[index(pc2)]))))
+Description: Updates to different PC entries don't interfere (unless aliasing)
+Formal: Independent tracking when indices don't collide
+
+
+PROP_24: PHT Initialization
+----------------------------
+CTL: AG(!rst_n -> AF(∀i. pht[i] = WNT))
+Description: After reset, all PHT entries are initialized to Weakly Not Taken
+Formal: Complete PHT initialization on reset
+
+
+PROP_25: Prediction Retrieval
+------------------------------
+CTL: AG(predict_enable -> AX(prediction = pht[index(pc)][1]))
+Description: Prediction is always from the correct PHT entry
+Formal: Correct indexing and retrieval from PHT
+
+
+================================================================================
+8. RECOVERY AND ADAPTATION PROPERTIES
+================================================================================
+
+PROP_26: Single Misprediction Recovery
+---------------------------------------
+CTL: AG((mispred & state = ST) -> 
+        AF[<=3](state = SNT))
+Description: After a misprediction in ST, at most 3 wrong outcomes lead to SNT
+Formal: Bounded recovery time from strong mispredictions
+
+
+PROP_27: Alternating Pattern Handling
+--------------------------------------
+CTL: AG(alternating_pattern -> 
+        AF(state = WNT | state = WT))
+Description: Alternating patterns keep predictor in weak states
+Formal: Adaptation to unpredictable patterns
+
+
+PROP_28: Pattern Change Detection
+----------------------------------
+CTL: AG((pattern_change & state = ST) -> 
+        AF[<=3](state != ST))
+Description: Pattern changes cause state transitions within 3 updates
+Formal: Responsive to behavioral changes
+
+
+================================================================================
+9. STATISTICS AND MONITORING PROPERTIES
+================================================================================
+
+PROP_29: Statistics Consistency
+--------------------------------
+CTL: AG(total_predictions = correct_predictions + mispredictions)
+Description: Total predictions always equal sum of correct and incorrect
+Formal: Consistent statistics tracking
+
+
+PROP_30: Monotonic Statistics
+------------------------------
+CTL: AG((predict_enable & update_enable) -> 
+        AX(total_predictions = total_predictions' + 1))
+Description: Statistics counters increase monotonically
+Formal: No counter rollbacks or decreases
+
+
+================================================================================
+10. COMPOSED PROPERTIES (Complex Temporal Relationships)
+================================================================================
+
+PROP_31: Training and Accuracy
+-------------------------------
+CTL: AG((trained[pc] & consistent_pattern[pc]) -> 
+        AF(accuracy[pc] >= 95%))
+Description: After training period with consistent pattern, accuracy is high
+Formal: Learning leads to accurate predictions
+
+
+PROP_32: State Cycle Completeness
+----------------------------------
+CTL: EF(state = SNT & EF(state = WNT & 
+        EF(state = WT & EF(state = ST & 
+        EF(state = WT & EF(state = WNT & EF(state = SNT)))))))
+Description: There exists a path that cycles through all states
+Formal: Complete state space reachability
+
+
+PROP_33: Bounded Response Time
+-------------------------------
+CTL: AG(pattern_established -> AF[<=4](correct_pred))
+Description: Within 4 updates of a pattern being established, predictions are correct
+Formal: Bounded learning time
+
+
+================================================================================
+VERIFICATION METHODOLOGY
+================================================================================
+
+These properties can be verified using:
+
+1. Model Checking Tools:
+   - NuSMV: Symbolic model checker for CTL/LTL
+   - Cadence JasperGold: Industrial formal verification
+   - Synopsys VC Formal: Formal property verification
+
+2. Simulation-Based Verification:
+   - SystemVerilog Assertions (SVA) for runtime checking
+   - Coverage metrics to ensure all properties are exercised
+
+3. Theorem Proving:
+   - Coq or Isabelle for mathematical proofs of properties
+   - HOL4 for hardware verification
+
+================================================================================
+END OF CTL PROPERTIES SPECIFICATION
+================================================================================
+
